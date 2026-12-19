@@ -1,14 +1,52 @@
-# Car Rental System
+# OpenRide — Car Rental System
 
-OpenRide is a React/Vite rental-car client backed by an Express API and MongoDB. The client includes customer and fleet-owner pages; the API handles users, cars, owner operations, and bookings.
+OpenRide is a full-stack car rental application where customers can browse vehicles and submit booking requests, while fleet owners manage cars and reservations.
 
-## Requirements
+Repository: [Sanket-Patil8888/Car-Rental-System](https://github.com/Sanket-Patil8888/Car-Rental-System)
+
+## Features
+
+- Browse and search cars by location and vehicle details.
+- View car information, choose rental dates and options, and submit a booking request.
+- Calculate booking totals on the server using stored car rates.
+- View customer bookings and booking status.
+- Give fleet owners tools to list cars, manage availability, review bookings, and view dashboard data.
+- Restrict owner operations with role checks and an owner invite code.
+- Upload car and profile images through ImageKit.
+
+> Checkout creates a booking request. No payment provider is integrated, so the selected payment method does not charge a card or transfer funds.
+
+## Technologies
+
+- **Frontend:** React 19, Vite, Tailwind CSS, React Router, Axios
+- **Backend:** Node.js, Express 5, Mongoose
+- **Database:** MongoDB
+- **Authentication and uploads:** JSON Web Tokens, bcrypt, Multer, ImageKit
+- **Quality and automation:** ESLint, Node.js test runner, GitHub Actions
+
+## Architecture
+
+```text
+React browser application
+          │ HTTP/JSON + JWT
+          ▼
+Express API ─────── ImageKit (optional image uploads)
+          │
+          ▼
+       MongoDB
+```
+
+The client uses React pages and a shared context for application state. The Express API organizes endpoints into routes, authentication middleware, controllers, and Mongoose models. The server validates booking dates and calculates prices using database car data rather than client-submitted totals.
+
+## Setup and installation
+
+### Requirements
 
 - Node.js 22 or newer
-- MongoDB running locally, or a reachable MongoDB URI
-- ImageKit credentials only if you want to upload car/profile images
+- MongoDB running locally or a reachable MongoDB instance
+- ImageKit account and credentials if image uploads are needed
 
-## Local setup
+### Install
 
 From the repository root in PowerShell:
 
@@ -19,20 +57,36 @@ npm ci --prefix server
 npm ci --prefix Client
 ```
 
-Edit `server\.env` and set a unique, long `JWT_SECRET` and a private `OWNER_REGISTRATION_CODE`. Keep these values out of source control. `MONGODB_URI` defaults to local MongoDB; the server adds the `car-rental` database name if it is not already present. The client base URL defaults to `http://localhost:5000`.
+Edit `server\.env`:
 
-To create the sample owner, customer, cars, and bookings, set unique `SEED_OWNER_PASSWORD` and `SEED_CUSTOMER_PASSWORD` values in `server\.env`. Seeding is skipped when either value is missing. The sample accounts use `sanket@openride.in` and `prateek@openride.in`; their passwords are the values you set. An owner invite code is required before a customer can become a fleet owner.
+- Set a unique, long `JWT_SECRET` and a private `OWNER_REGISTRATION_CODE`.
+- For local sample data, set unique `SEED_OWNER_PASSWORD` and `SEED_CUSTOMER_PASSWORD` values. Seeding is skipped if either is missing. Sample accounts are `sanket@openride.in` and `prateek@openride.in`; use the passwords you set.
+- `MONGODB_URI` defaults to local MongoDB. The server adds the `car-rental` database name if it is not already present.
+- Set `IMAGEKIT_PUBLIC_KEY`, `IMAGEKIT_PRIVATE_KEY`, and `IMAGEKIT_URL_ENDPOINT` to enable image uploads. They are optional for starting the API.
 
-Set all three `IMAGEKIT_*` variables in `server\.env` to enable uploads. The API can start without them, but upload endpoints return a configuration error until they are set.
+Keep private environment values out of source control. The client API URL defaults to `http://localhost:5000`; adjust `Client\.env` if your API runs elsewhere.
 
-Start the backend and frontend in separate terminals:
+## Run the application
+
+Start the backend and frontend in separate PowerShell terminals from the repository root:
 
 ```powershell
 npm --prefix server start
 npm --prefix Client run dev
 ```
 
-## Checks
+Open the local URL printed by Vite. To try the owner dashboard, sign in with the seeded owner account and the `SEED_OWNER_PASSWORD` configured above. Customer accounts use `SEED_CUSTOMER_PASSWORD`.
+
+## Demonstration
+
+1. Browse the car list and open a vehicle's details.
+2. Choose pickup and return dates, review the calculated estimate, and submit a booking request.
+3. Open **My Bookings** to view the submitted request and its status.
+4. Sign in as the seeded fleet owner to review bookings and manage the fleet. Adding cars or uploading profile images requires ImageKit configuration.
+
+No screenshots are included yet; these steps provide a short walkthrough of the main customer and owner flows.
+
+## Tests and checks
 
 ```powershell
 npm --prefix Client run lint
@@ -40,7 +94,7 @@ npm --prefix Client run build
 npm --prefix server test
 ```
 
-GitHub Actions runs the same client lint/build and server tests on pushes and pull requests.
+GitHub Actions runs the client lint/build and server tests on pushes and pull requests.
 
 ## API overview
 
@@ -51,8 +105,13 @@ GitHub Actions runs the same client lint/build and server tests on pushes and pu
 - `GET /api/bookings/user`: current user's bookings
 - `GET /api/bookings/owner`, `POST /api/bookings/change-status`: owner booking management
 
-Send the JWT from login in the `Authorization` header (either as the token or `Bearer <token>`). Tokens expire after one day. Booking dates must be within the next year, and a rental cannot exceed 30 days. Booking totals are calculated by the server from stored car rates and selected options; client-submitted prices are not used.
+Send the JWT from login in the `Authorization` header (either as the token or `Bearer <token>`). Tokens expire after one day. Bookings must start within one year and cannot exceed 30 days. Image uploads accept JPEG, PNG, and WebP files up to 5 MB; the server checks both declared MIME type and file signature.
 
-Uploads accept JPEG, PNG, and WebP files up to 5 MB; the server checks both the declared type and file signature.
+## AI development experience
 
-The checkout currently records a booking request only. No payment provider is integrated, so selecting a payment method does not charge a card or transfer funds.
+I used Code0 to analyze, implement, and verify improvements to this project, including:
+
+- Reviewing the existing frontend/backend structure and identifying startup, lint, and security gaps.
+- Hardening authentication and owner authorization, including invite-code protection and expiring JWTs.
+- Implementing server-side booking price calculation, date validation, and protection against overlapping reservations.
+- Adding backend regression tests, CI workflow, environment examples, and project setup documentation.
