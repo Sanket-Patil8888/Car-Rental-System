@@ -1,12 +1,8 @@
 import User from "../models/User.js";
 import bcrypt from "bcryptjs";
-import jwt from "jsonwebtoken";
 import Car from "../models/Car.js";
-
-// Generate JWT Token
-const generateToken = (userId) => {
-    return jwt.sign({ id: userId }, process.env.JWT_SECRET || 'secret@2025')
-}
+import { isValidOwnerInvite } from "../configs/ownerInvite.js";
+import { createAuthToken, escapeRegex } from "../utils/token.js";
 
 // Register User
 export const registerUser = async (req, res) => {
@@ -14,12 +10,19 @@ export const registerUser = async (req, res) => {
         const { name, email, password, role = 'user', phone = '' } = req.body;
 
         if (!name || !email || !password) {
-            return res.json({ success: false, message: "Fill all the required fields" })
+            return res.status(400).json({ success: false, message: "Fill all the required fields" })
+        }
+
+        if (role === 'owner' && !isValidOwnerInvite(req.body.ownerCode)) {
+            return res.status(403).json({ success: false, message: "A valid owner invite code is required" })
+        }
+        if (!process.env.JWT_SECRET) {
+            return res.status(500).json({success: false, message: "Server authentication is not configured"})
         }
 
         const userExists = await User.findOne({ email: email.toLowerCase().trim() })
         if (userExists) {
-            return res.json({ success: false, message: "User with this email already exists" })
+            return res.status(409).json({ success: false, message: "User with this email already exists" })
         }
 
         const hashedPassword = await bcrypt.hash(password, 10)
@@ -31,7 +34,7 @@ export const registerUser = async (req, res) => {
             image: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=400'
         })
 
-        const token = generateToken(user._id.toString())
+        const token = createAuthToken(user._id.toString())
         const userObj = user.toObject();
         delete userObj.password;
 
@@ -46,8 +49,11 @@ export const registerUser = async (req, res) => {
 export const loginUser = async (req, res) => {
     try {
         const { email, password } = req.body;
-        if (!email || !password) {
-            return res.json({ success: false, message: "Please provide both identifier and password" });
+        if (typeof email !== "string" || email.trim().length === 0 || email.length > 254 || !password) {
+            return res.status(400).json({ success: false, message: "Please provide a valid email or username and password" });
+        }
+        if (!process.env.JWT_SECRET) {
+            return res.status(500).json({success: false, message: "Server authentication is not configured"})
         }
 
         const input = email.toLowerCase().trim();
@@ -56,21 +62,21 @@ export const loginUser = async (req, res) => {
         let user = await User.findOne({
             $or: [
                 { email: input },
-                { email: { $regex: new RegExp(`^${input}@`, 'i') } },
-                { name: { $regex: new RegExp(`^${input}`, 'i') } }
+                { email: { $regex: new RegExp(`^${escapeRegex(input)}@`, 'i') } },
+                { name: { $regex: new RegExp(`^${escapeRegex(input)}`, 'i') } }
             ]
         });
 
         if (!user) {
-            return res.json({ success: false, message: "User not found" })
+            return res.status(401).json({ success: false, message: "Invalid credentials" })
         }
 
         const isMatch = await bcrypt.compare(password, user.password)
         if (!isMatch) {
-            return res.json({ success: false, message: "Invalid credentials" })
+            return res.status(401).json({ success: false, message: "Invalid credentials" })
         }
 
-        const token = generateToken(user._id.toString())
+        const token = createAuthToken(user._id.toString())
         const userObj = user.toObject();
         delete userObj.password;
 

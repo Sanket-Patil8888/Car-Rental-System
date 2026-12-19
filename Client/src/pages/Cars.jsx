@@ -2,10 +2,10 @@ import React, { useState, useMemo } from 'react'
 import Title from '../components/Title'
 import CarCard from '../components/CarCard'
 import { featuredCars, cityList } from '../assets/assets'
-import { useAppContext } from '../context/AppContext'
+import { useAppContext } from '../context/appContext.js'
 
 const Cars = () => {
-  const { cars: contextCars, currency } = useAppContext()
+  const { cars: contextCars } = useAppContext()
   
   // Use contextCars if available, otherwise fallback to our extended featuredCars mock dataset
   const allCars = useMemo(() => {
@@ -35,7 +35,6 @@ const Cars = () => {
 
   // Available Filter Options
   const categoriesList = ['Sedan', 'SUV', 'Hatchback', 'Luxury', 'Convertible']
-  const brandsList = ['Tesla', 'Toyota', 'Hyundai', 'BMW', 'Mahindra', 'Mercedes', 'Audi', 'Tata', 'Ford', 'Kia', 'Honda', 'Volkswagen']
   const fuelsList = ['Electric', 'Petrol', 'Diesel', 'Hybrid']
   const transmissionsList = ['Automatic', 'Manual']
   const seatsList = [2, 4, 5, 7, 8]

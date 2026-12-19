@@ -13,6 +13,8 @@ const bookingSchema = new mongoose.Schema({
     pickupLocation: {type: String, default: ''},
     dropLocation: {type: String, default: ''},
     withDriver: {type: Boolean, default: false},
+    withChildSeat: {type: Boolean, default: false},
+    childSeatCost: {type: Number, default: 0},
     numberOfTravelers: {type: Number, default: 1},
     estimatedDistance: {type: Number, default: 0},
     // Price breakdown

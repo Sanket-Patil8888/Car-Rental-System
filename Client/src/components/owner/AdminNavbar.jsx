@@ -1,11 +1,9 @@
 import React, { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { useAppContext } from '../../context/AppContext'
+import { useAppContext } from '../../context/appContext.js'
 import { toast } from 'react-hot-toast'
 
 const AdminNavbar = () => {
   const { user, notifications } = useAppContext()
-  const navigate = useNavigate()
   const [showNotif, setShowNotif] = useState(false)
 
   const unreadCount = notifications?.filter((n) => !n.read).length || 0

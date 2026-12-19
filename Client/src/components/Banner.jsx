@@ -1,8 +1,8 @@
 import React from 'react'
 import { assets } from '../assets/assets'
-import { motion } from 'motion/react'
+import { motion as Motion } from 'motion/react'
 import { useNavigate } from 'react-router-dom'
-import { useAppContext } from '../context/AppContext'
+import { useAppContext } from '../context/appContext.js'
 import { toast } from 'react-hot-toast'
 
 const Banner = () => {
@@ -21,7 +21,9 @@ const Banner = () => {
       window.scrollTo(0, 0)
     } else {
       try {
-        const {data} = await axios.post('/api/owner/change-role')
+        const ownerCode = window.prompt('Enter your owner invite code')
+        if (!ownerCode) return
+        const {data} = await axios.post('/api/owner/change-role', { ownerCode })
         if(data.success) {
           setIsOwner(true)
           toast.success(data.message)
@@ -38,7 +40,7 @@ const Banner = () => {
   }
 
   return (
-    <motion.div
+    <Motion.div
     initial={{opacity:0, y: 50}}
     whileInView={{opacity:1, y: 0}}
     transition={{duration: 0.6}}
@@ -48,34 +50,34 @@ const Banner = () => {
       <div className='absolute bottom-0 left-0 w-64 h-64 bg-white/10 rounded-full translate-y-1/2 -translate-x-1/3 blur-3xl'></div>
       
       <div className='relative z-10 max-w-xl'>
-        <motion.h2 
+        <Motion.h2 
           initial={{opacity:0, x:-30}}
           whileInView={{opacity:1, x:0}}
           transition={{duration: 0.6, delay: 0.2}}
           className='text-4xl md:text-5xl font-bold text-white leading-tight'
         >
           Do You Own a <span className='text-yellow-300'>Luxury Car?</span>
-        </motion.h2>
+        </Motion.h2>
         
-        <motion.p 
+        <Motion.p 
           initial={{opacity:0, x:-30}}
           whileInView={{opacity:1, x:0}}
           transition={{duration: 0.6, delay: 0.3}}
           className='mt-4 text-xl text-white/95 font-medium'
         >
           Monetize your vehicle effortlessly by listing it on CarRental
-        </motion.p>
+        </Motion.p>
         
-        <motion.p 
+        <Motion.p 
           initial={{opacity:0, x:-30}}
           whileInView={{opacity:1, x:0}}
           transition={{duration: 0.6, delay: 0.4}}
           className='mt-3 text-white/80 leading-relaxed'
         >
           We take care of insurance, driver verification and secure payments - so you can earn passive income, stress-free.
-        </motion.p>
+        </Motion.p>
 
-        <motion.button
+        <Motion.button
           onClick={handleListCar}
           initial={{opacity:0, y:20}}
           whileInView={{opacity:1, y:0}}
@@ -85,10 +87,10 @@ const Banner = () => {
           className='px-8 py-4 bg-white hover:bg-gray-50 transition-all text-primary rounded-xl font-bold text-lg mt-8 shadow-lg cursor-pointer'
         >
           List Your Car Today
-        </motion.button>
+        </Motion.button>
       </div>
 
-      <motion.img
+      <Motion.img
         initial={{opacity:0, x: 50, scale: 0.8}}
         whileInView={{opacity:1, x: 0, scale: 1}}
         transition={{duration: 0.6, delay: 0.4}}
@@ -97,7 +99,7 @@ const Banner = () => {
         className='relative z-10 max-h-72 md:max-h-80 mt-10 md:mt-0 drop-shadow-2xl'
       />
 
-    </motion.div>
+    </Motion.div>
   )
 } 
 

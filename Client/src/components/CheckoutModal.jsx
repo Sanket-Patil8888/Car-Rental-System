@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { useAppContext } from '../context/AppContext'
+import { useAppContext } from '../context/appContext.js'
 import { featuredCars, cityList } from '../assets/assets'
 import { toast } from 'react-hot-toast'
 import { useNavigate } from 'react-router-dom'
@@ -50,13 +50,12 @@ const CheckoutModal = ({ car: propsCar, isOpen, onClose }) => {
   })()
 
   const baseCost = car.pricePerDay * daysCount
-  const insuranceCost = withInsurance ? 350 * daysCount : 0
+  const insuranceCost = withInsurance ? (car.insurance || 200) * daysCount : 0
   const childSeatCost = withChildSeat ? 200 * daysCount : 0
-  const oneWayCharge = pickupLoc !== dropLoc ? 850 : 0
+  const oneWayCharge = pickupLoc !== dropLoc ? (car.oneWayDropCharge || 1000) : 0
   const subtotal = baseCost + insuranceCost + childSeatCost + oneWayCharge
   const taxAmount = Math.round(subtotal * 0.05)
   const totalPrice = subtotal + taxAmount
-  const securityDeposit = 5000
 
   const handleNextToCustomer = (e) => {
     e.preventDefault()
@@ -84,50 +83,50 @@ const CheckoutModal = ({ car: propsCar, isOpen, onClose }) => {
     e.preventDefault()
     setIsProcessing(true)
 
-    const generatedId = `OR-2026-${Math.floor(1000 + Math.random() * 9000)}`
-    setConfirmedBookingId(generatedId)
-
-    const newBookingObj = {
-      _id: generatedId,
-      car: car,
-      pickupLocation: pickupLoc,
-      dropLocation: dropLoc,
-      pickupDate: pickupDate,
-      returnDate: returnDate,
-      days: daysCount,
-      status: 'confirmed',
-      paymentMethod: paymentMethod === 'card' ? 'Credit Card (Visa)' : paymentMethod === 'upi' ? `UPI (${upiId})` : paymentMethod === 'pickup' ? 'Pay at Pickup' : 'Net Banking',
-      rentalCost: baseCost,
-      insuranceCost: insuranceCost,
-      taxAmount: taxAmount,
-      totalPrice: totalPrice,
-      securityDeposit: securityDeposit,
-      createdAt: new Date().toISOString(),
-    }
-
     try {
-      if (axios && car._id) {
-        await axios.post('/api/bookings/create', {
-          car: car._id,
-          pickupDate,
-          returnDate,
-          pickupLocation: pickupLoc,
-          dropLocation: dropLoc,
-          price: totalPrice,
-          rentalCost: baseCost,
-          insuranceCost,
-          taxAmount,
-          securityDeposit,
-        })
+      if (!axios || !car._id) {
+        throw new Error('This car is not available for online booking')
       }
-    } catch (err) {
-      // Offline fallback
-    }
+      const { data } = await axios.post('/api/bookings/create', {
+        car: car._id,
+        pickupDate,
+        returnDate,
+        pickupLocation: pickupLoc,
+        dropLocation: dropLoc,
+        withInsurance,
+        withChildSeat,
+      })
+      if (!data.success || !data.booking) {
+        throw new Error(data.message || 'Booking could not be created')
+      }
 
-    addNewBooking(newBookingObj)
-    setIsProcessing(false)
-    setStep(4)
-    toast.success('Payment successful! Booking confirmed 🎉')
+      const booking = data.booking
+      const generatedId = booking._id
+      setConfirmedBookingId(generatedId)
+      addNewBooking({
+        _id: generatedId,
+        car,
+        pickupLocation: booking.pickupLocation,
+        dropLocation: booking.dropLocation,
+        pickupDate: booking.pickupDate,
+        returnDate: booking.returnDate,
+        days: daysCount,
+        status: booking.status,
+        paymentMethod: paymentMethod === 'card' ? 'Credit Card (Visa)' : paymentMethod === 'upi' ? `UPI (${upiId})` : paymentMethod === 'pickup' ? 'Pay at Pickup' : 'Net Banking',
+        rentalCost: booking.rentalCost,
+        insuranceCost: booking.insuranceCost,
+        taxAmount: booking.taxAmount,
+        totalPrice: booking.price,
+        securityDeposit: booking.securityDeposit,
+        createdAt: booking.createdAt,
+      })
+      setStep(4)
+      toast.success('Booking request created successfully')
+    } catch (error) {
+      toast.error(error.response?.data?.message || error.message || 'Booking could not be created')
+    } finally {
+      setIsProcessing(false)
+    }
   }
 
   return (

@@ -16,6 +16,8 @@ const carSchema = new mongoose.Schema({
     location: {type: String, required: true},
     description: {type: String, required: true},
     isAvailable: {type: Boolean, default: true},
+    bookingLockToken: {type: String, select: false},
+    bookingLockExpiresAt: {type: Date, select: false},
     // New fields for advanced features
     mileage: {type: Number, default: 15}, // km per liter
     dailyKmLimit: {type: Number, default: 200}, // daily km limit

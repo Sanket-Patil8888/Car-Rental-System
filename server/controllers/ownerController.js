@@ -1,18 +1,35 @@
 import User from "../models/User.js";
 import fs from "fs";
-import imagekit from "../configs/imageKit.js";
+import { getImageKit } from "../configs/imageKit.js";
 import Car from "../models/Car.js";
 import Booking from "../models/Booking.js";
+import { isValidOwnerInvite } from "../configs/ownerInvite.js";
+import { isSupportedImageBuffer } from "../middleware/multer.js";
+
+const removeTemporaryUpload = (file) => {
+    if (!file?.path) return;
+    try {
+        fs.unlinkSync(file.path);
+    } catch (error) {
+        if (error.code !== "ENOENT") {
+            console.error("Unable to remove temporary upload:", error.message);
+        }
+    }
+};
 
 export const changeRoleToOwner = async (req, res) => {
     try {
+        if (!isValidOwnerInvite(req.body.ownerCode)) {
+            return res.status(403).json({success: false, message: "A valid owner invite code is required"})
+        }
+
         const {_id} = req.user;
         await User.findByIdAndUpdate(_id, {role: "owner"})
         res.json({success: true, message: "Now you can list cars"})
     }
     catch (error) {
         console.log(error.message);
-        res.json({success: false, message: error.message})
+        res.status(500).json({success: false, message: error.message})
     }
 }
 
@@ -20,55 +37,49 @@ export const changeRoleToOwner = async (req, res) => {
 
 export const addCar = async (req, res) => {
     try{
+        if (req.user.role !== "owner") {
+            return res.status(403).json({success: false, message: "Owner access required"});
+        }
         const {_id} = req.user;
-        let car = JSON.parse(req.body.carData);
         const imageFile = req.file;
 
-        console.log("Car Data received:", car);
         console.log("Image file received:", imageFile ? "Yes" : "No");
 
         if (!imageFile) {
-            return res.json({success: false, message: "Image file is required"});
+            return res.status(400).json({success: false, message: "Image file is required"});
         }
 
-        // Upload Image to ImageKit
-        console.log("Starting ImageKit upload...");
-        const fileBuffer = fs.readFileSync(imageFile.path);
-        const response = await imagekit.upload({
-            file: fileBuffer,
-            fileName: imageFile.originalname,
-            folder: "/cars"
-        })
+        try {
+            const car = JSON.parse(req.body.carData);
+            const fileBuffer = fs.readFileSync(imageFile.path);
+            if (!isSupportedImageBuffer(fileBuffer)) {
+                return res.status(415).json({success: false, message: "Uploaded file is not a supported image"});
+            }
 
-        console.log("ImageKit response:", response);
+            const response = await getImageKit().upload({
+                file: fileBuffer,
+                fileName: imageFile.originalname,
+                folder: "/cars"
+            });
+            if (!response?.url) {
+                return res.status(502).json({success: false, message: "Image upload failed"});
+            }
 
-        // Clean up the temporary file
-        fs.unlinkSync(imageFile.path);
-
-        if (!response || !response.url) {
-            return res.json({success: false, message: "Image upload failed"});
+            await Car.create({
+                ...car,
+                owner: _id,
+                image: response.url,
+                isAvailable: true
+            });
+            res.json({success: true, message: "Car Added"});
+        } finally {
+            removeTemporaryUpload(imageFile);
         }
-
-        // Use direct URL from imagekit
-        const image = response.url;
-        
-        // Ensure isAvailable is set
-        const carData = {
-            ...car,
-            owner: _id,
-            image,
-            isAvailable: true
-        };
-        
-        console.log("Creating car with data:", carData);
-        await Car.create(carData)
-
-        res.json({success: true, message: "Car Added"})
-
-
     } catch(error) {
-        console.log("Error in addCar:", error);
-        res.json({success: false, message: error.message})
+        removeTemporaryUpload(req.file);
+        console.error("Error in addCar:", error);
+        const status = error.message.startsWith("Image uploads require") ? 503 : 500;
+        res.status(status).json({success: false, message: error.message})
     }
 }
 
@@ -178,37 +189,43 @@ export const updateUserImage = async (req,res) => {
         const imageFile = req.file;
 
         if (!imageFile) {
-            return res.json({success: false, message: "Image file is required"});
+            return res.status(400).json({success: false, message: "Image file is required"});
         }
 
-        // Upload Image to ImageKit
-        const fileBuffer = fs.readFileSync(imageFile.path);
-        const response = await imagekit.upload({
-            file: fileBuffer,
-            fileName: imageFile.originalname,
-            folder: "/users"
-        })
+        try {
+            const fileBuffer = fs.readFileSync(imageFile.path);
+            if (!isSupportedImageBuffer(fileBuffer)) {
+                return res.status(415).json({success: false, message: "Uploaded file is not a supported image"});
+            }
 
-        // Clean up the temporary file
-        fs.unlinkSync(imageFile.path);
+            const imagekit = getImageKit();
+            const response = await imagekit.upload({
+                file: fileBuffer,
+                fileName: imageFile.originalname,
+                folder: "/users"
+            });
+            if (!response?.filePath) {
+                return res.status(502).json({success: false, message: "Image upload failed"});
+            }
 
-        // optimization through imagekit URL transformation
-        var optimizedImageUrl = imagekit.url({
-            path: response.filePath,
-            transformation: [
-               {width: '400'},  // Width resizing
-               {quality: 'auto'}, // Auto compression
-               {format: 'webp'}  // Convert to modern format
-            ]
-        });
-
-        const image = optimizedImageUrl;
-        await User.findByIdAndUpdate(_id, {image})
-
-        res.json({success: true, message: "Image Updated"})
+            const image = imagekit.url({
+                path: response.filePath,
+                transformation: [
+                    {width: '400'},
+                    {quality: 'auto'},
+                    {format: 'webp'}
+                ]
+            });
+            await User.findByIdAndUpdate(_id, {image});
+            res.json({success: true, message: "Image Updated"});
+        } finally {
+            removeTemporaryUpload(imageFile);
+        }
 
     } catch(error) {
-        console.log(error.message);
-        res.json({success: false, message: error.message})
+        removeTemporaryUpload(req.file);
+        console.error(error.message);
+        const status = error.message.startsWith("Image uploads require") ? 503 : 500;
+        res.status(status).json({success: false, message: error.message})
     }
 }

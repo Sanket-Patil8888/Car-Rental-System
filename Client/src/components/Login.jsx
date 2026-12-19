@@ -1,5 +1,5 @@
 import React from 'react'
-import { useAppContext } from '../context/AppContext';
+import { useAppContext } from '../context/appContext.js';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
 

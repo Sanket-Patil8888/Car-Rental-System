@@ -1,14 +1,18 @@
 import Booking from "../models/Booking.js";
 import Car from "../models/Car.js";
+import mongoose from "mongoose";
+import { randomUUID } from "node:crypto";
+import { bookingRangesOverlap, calculateBookingQuote, validateBookingDates } from "../utils/booking.js";
 
 // Function to check Availability of car for a given Date
 const checkAvailability = async (car, pickupDate, returnDate) => {
     const bookings = await Booking.find({
         car,
+        status: {$ne: "cancelled"},
         pickupDate: {$lt: returnDate},
-        returnDate: {$gt: pickupDate},
-    })
-    return bookings.length === 0
+        returnDate: {$gt: pickupDate}
+    }).select("pickupDate returnDate")
+    return !bookings.some(booking => bookingRangesOverlap(booking, pickupDate, returnDate))
 }
 
 
@@ -16,13 +20,17 @@ const checkAvailability = async (car, pickupDate, returnDate) => {
 export const checkAvailabilityOfCar = async (req, res) => {
     try {
         const {location, pickupDate, returnDate} = req.body;
+        const dates = validateBookingDates(pickupDate, returnDate);
+        if (dates.error) {
+            return res.status(400).json({success: false, message: dates.error});
+        }
 
         // Fetch all available cars for the given location
         const cars = await Car.find({location, isAvailable: true})
 
         // check car availability for the given date range using promise
         const availableCarsPromises = cars.map(async (car) => {
-            const isAvailable = await checkAvailability(car._id, pickupDate, returnDate)
+            const isAvailable = await checkAvailability(car._id, dates.pickup, dates.returned)
             return {...car.toObject(), isAvailable: isAvailable}
         })
 
@@ -40,65 +48,116 @@ export const createBooking = async (req, res) => {
     try {
         const {_id} = req.user;
         const {
-            car, 
-            pickupDate, 
+            car,
+            pickupDate,
             returnDate,
-            pickupLocation,
-            dropLocation,
-            withDriver,
-            numberOfTravelers,
-            estimatedDistance,
-            rentalCost,
-            driverCost,
-            insuranceCost,
-            oneWayCharge,
-            extraKmCharge,
-            taxAmount,
-            securityDeposit,
-            price
+            pickupLocation = "",
+            dropLocation = pickupLocation,
+            withInsurance = true,
+            withDriver = false,
+            withChildSeat = false,
+            numberOfTravelers = 1,
+            estimatedDistance = 0
         } = req.body;
-
-        const isAvailable = await checkAvailability(car, pickupDate, returnDate)
-        if (!isAvailable) {
-            return res.status(404).json({message: "Car is not available"})
+        const dates = validateBookingDates(pickupDate, returnDate);
+        if (dates.error) {
+            return res.status(400).json({success: false, message: dates.error});
+        }
+        if (!mongoose.isValidObjectId(car)) {
+            return res.status(400).json({success: false, message: "A valid car is required"});
+        }
+        if (![pickupLocation, dropLocation].every(value => typeof value === "string" && value.trim().length <= 120)) {
+            return res.status(400).json({success: false, message: "Locations must be text no longer than 120 characters"});
+        }
+        if (!Number.isInteger(numberOfTravelers) || numberOfTravelers < 1) {
+            return res.status(400).json({success: false, message: "Number of travelers must be a positive integer"});
+        }
+        if (!Number.isFinite(estimatedDistance) || estimatedDistance < 0) {
+            return res.status(400).json({success: false, message: "Estimated distance must be a non-negative number"});
         }
         
         const carData = await Car.findById(car)
         if (!carData) {
-            return res.status(404).json({message: "Car not found"})
+            return res.status(404).json({success: false, message: "Car not found"})
+        }
+        if (!carData.isAvailable || !carData.owner) {
+            return res.status(409).json({success: false, message: "Car is not available"});
+        }
+        const lockToken = randomUUID();
+        const lockedCar = await Car.findOneAndUpdate({
+            _id: car,
+            isAvailable: true,
+            owner: {$ne: null},
+            $or: [
+                {bookingLockExpiresAt: {$exists: false}},
+                {bookingLockExpiresAt: null},
+                {bookingLockExpiresAt: {$lt: new Date()}}
+            ]
+        }, {
+            $set: {
+                bookingLockToken: lockToken,
+                bookingLockExpiresAt: new Date(Date.now() + 120_000)
+            }
+        }, {new: true});
+
+        if (!lockedCar) {
+            return res.status(409).json({success: false, message: "Car is not available; please retry"})
         }
 
-        // Use the price from frontend calculation if provided, otherwise calculate
-        let finalPrice = price
-        if (!finalPrice) {
-            const picked = new Date(pickupDate);
-            const returned = new Date(returnDate);
-            const noOfDays = Math.ceil((returned - picked) / (1000 * 60 * 60 * 24));
-            finalPrice = noOfDays * carData.pricePerDay;
+        try {
+            if (numberOfTravelers > lockedCar.seating_capacity) {
+                return res.status(400).json({success: false, message: "Number of travelers exceeds car capacity"});
+            }
+
+            const quote = calculateBookingQuote({
+                car: lockedCar,
+                days: dates.days,
+                pickupLocation: pickupLocation.trim(),
+                dropLocation: dropLocation.trim(),
+                withInsurance,
+                withDriver,
+                withChildSeat,
+                estimatedDistance
+            });
+            if (quote.error) {
+                return res.status(400).json({success: false, message: quote.error});
+            }
+
+            const isAvailable = await checkAvailability(lockedCar._id, dates.pickup, dates.returned)
+            if (!isAvailable) {
+                return res.status(409).json({success: false, message: "Car is not available for these dates"})
+            }
+
+            const [booking] = await Booking.create([{
+                car,
+                owner: lockedCar.owner,
+                user: _id,
+                pickupDate: dates.pickup,
+                returnDate: dates.returned,
+                price: quote.price,
+                pickupLocation: pickupLocation.trim(),
+                dropLocation: dropLocation.trim(),
+                withDriver,
+                withChildSeat,
+                numberOfTravelers,
+                estimatedDistance,
+                rentalCost: quote.rentalCost,
+                driverCost: quote.driverCost,
+                childSeatCost: quote.childSeatCost,
+                insuranceCost: quote.insuranceCost,
+                oneWayCharge: quote.oneWayCharge,
+                extraKmCharge: quote.extraKmCharge,
+                taxAmount: quote.taxAmount,
+                securityDeposit: quote.securityDeposit
+            }]);
+
+            res.json({success: true, message: "Booking Created", booking})
+        } finally {
+            await Car.updateOne(
+                {_id: lockedCar._id, bookingLockToken: lockToken},
+                {$unset: {bookingLockToken: 1, bookingLockExpiresAt: 1}}
+            ).catch(error => console.error("Unable to release booking lock:", error.message));
         }
-
-        await Booking.create({
-            car,
-            owner: carData.owner, 
-            user: _id, 
-            pickupDate, 
-            returnDate, 
-            price: finalPrice,
-            pickupLocation: pickupLocation || '',
-            dropLocation: dropLocation || pickupLocation || '',
-            withDriver: withDriver || false,
-            numberOfTravelers: numberOfTravelers || 1,
-            estimatedDistance: estimatedDistance || 0,
-            rentalCost: rentalCost || finalPrice,
-            driverCost: driverCost || 0,
-            insuranceCost: insuranceCost || 0,
-            oneWayCharge: oneWayCharge || 0,
-            extraKmCharge: extraKmCharge || 0,
-            taxAmount: taxAmount || 0,
-            securityDeposit: securityDeposit || carData.securityDeposit || 5000
-        })
-
-        res.json({success: true, message: "Booking Created"})
     } catch (error) {
         res.status(500).json({message: error.message})
     }
@@ -118,9 +177,6 @@ export const getUserBookings = async (req, res) => {
 // API to List Owner Bookings
 export const getOwnerBookings = async (req, res) => {
     try {
-        if(req.user.role !== "owner") {
-            return res.json({success: false, message: "Unauthorized"})
-        }
         const bookings = await Booking.find({owner: req.user._id}).populate("car user").sort({createdAt: -1});
         res.json({success: true, bookings})
     } catch (error) {
@@ -133,13 +189,16 @@ export const changeBookingStatus = async (req, res) => {
     try {
         const {_id} = req.user;
         const {bookingId, status} = req.body;
+        if (!["confirmed", "completed", "cancelled"].includes(status)) {
+            return res.status(400).json({success: false, message: "Invalid booking status"})
+        }
         const booking = await Booking.findById(bookingId);
         if (!booking) {
-            return res.json({success: false, message: "Booking not found"})
+            return res.status(404).json({success: false, message: "Booking not found"})
         }
 
         if (booking.owner.toString() !== _id.toString()) {
-            return res.json({success: false, message: "Unauthorized"})
+            return res.status(403).json({success: false, message: "Unauthorized"})
         }
 
         booking.status = status;

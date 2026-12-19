@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { useAppContext } from '../context/AppContext'
+import { useAppContext } from '../context/appContext.js'
 
 const Navbar = () => {
   const [isScrolled, setIsScrolled] = useState(false)

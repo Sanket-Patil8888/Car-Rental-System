@@ -1,6 +1,5 @@
 import React, { useState } from 'react'
 import { openRideBookingsData, featuredCars } from '../../assets/assets'
-import { toast } from 'react-hot-toast'
 
 // Compute analytics from mock data
 const computeAnalytics = () => {
@@ -194,7 +193,7 @@ const Analytics = () => {
         <div className="bg-white rounded-2xl border border-border p-5 shadow-sm">
           <h3 className="text-sm font-bold text-navy-950 mb-4">Revenue by City</h3>
           <div className="space-y-3">
-            {topCities.map(([city, rev], i) => {
+            {topCities.map(([city, rev]) => {
               const pct = Math.round((rev / topCities[0][1]) * 100)
               return (
                 <div key={city}>

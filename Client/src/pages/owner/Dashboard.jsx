@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react'
-import { useAppContext } from '../../context/AppContext'
+import { useAppContext } from '../../context/appContext.js'
 import { featuredCars, openRideBookingsData } from '../../assets/assets'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'react-hot-toast'
@@ -37,9 +37,8 @@ const RECENT_ACTIVITY = [
 ]
 
 const Dashboard = () => {
-  const { currency, axios, isOwner } = useAppContext()
+  const { axios, isOwner } = useAppContext()
   const navigate = useNavigate()
-  const [activeRevPeriod, setActiveRevPeriod] = useState('monthly')
   const [apiStats, setApiStats] = useState(null)
 
   React.useEffect(() => {
@@ -49,12 +48,12 @@ const Dashboard = () => {
         if (data.success && data.dashboardData) {
           setApiStats(data.dashboardData)
         }
-      } catch (err) {
-        // Keep mock fallback
+      } catch (error) {
+        console.error('Unable to load owner dashboard:', error)
       }
     }
     if (isOwner) fetchApiStats()
-  }, [isOwner])
+  }, [axios, isOwner])
 
   const stats = useMemo(() => {
     if (!apiStats) return MOCK_STATS
@@ -119,14 +118,14 @@ const Dashboard = () => {
 
         <div className="bg-white rounded-2xl border border-border p-5 shadow-sm hover:shadow-md transition-shadow">
           <p className="text-xs font-bold uppercase tracking-wider text-text-muted mb-1">Total Bookings</p>
-          <p className="text-2xl font-black text-navy-950">{MOCK_STATS.totalBookings}</p>
-          <p className="text-xs font-semibold text-text-muted mt-2">{MOCK_STATS.activeBookings} active now</p>
+          <p className="text-2xl font-black text-navy-950">{stats.totalBookings}</p>
+          <p className="text-xs font-semibold text-text-muted mt-2">{stats.pendingBookings} pending review</p>
         </div>
 
         <div className="bg-white rounded-2xl border border-border p-5 shadow-sm hover:shadow-md transition-shadow">
           <p className="text-xs font-bold uppercase tracking-wider text-text-muted mb-1">Fleet Size</p>
-          <p className="text-2xl font-black text-navy-950">{MOCK_STATS.totalCars}</p>
-          <p className="text-xs font-semibold text-emerald-600 mt-2">{MOCK_STATS.totalCars - 4} vehicles available</p>
+          <p className="text-2xl font-black text-navy-950">{stats.totalCars}</p>
+          <p className="text-xs font-semibold text-emerald-600 mt-2">Your listed vehicles</p>
         </div>
 
         <div className="bg-white rounded-2xl border border-border p-5 shadow-sm hover:shadow-md transition-shadow">
@@ -166,7 +165,7 @@ const Dashboard = () => {
             </div>
             <div className="text-right">
               <p className="text-xs text-text-muted">This Month</p>
-              <p className="text-xl font-extrabold text-navy-950">₹{MOCK_STATS.monthlyRevenue.toLocaleString('en-IN')}</p>
+              <p className="text-xl font-extrabold text-navy-950">₹{(apiStats?.monthlyRevenue ?? MOCK_STATS.monthlyRevenue).toLocaleString('en-IN')}</p>
             </div>
           </div>
 

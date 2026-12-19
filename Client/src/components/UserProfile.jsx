@@ -1,15 +1,15 @@
 import React, { useState } from 'react';
-import { useAppContext } from '../context/AppContext';
+import { useAppContext } from '../context/appContext.js';
 import { toast } from 'react-hot-toast';
 
 const UserProfile = () => {
-    const { user, updateUserProfile, logout, isOwner, setIsOwner, navigate } = useAppContext();
+    const { user, updateUserProfile, logout, navigate } = useAppContext();
 
     const [activeTab, setActiveTab] = useState('personal'); // 'personal' | 'security' | 'preferences'
     
     // Personal Info Form State
     const [name, setName] = useState(user?.name || 'Sanket Patil');
-    const [email, setEmail] = useState(user?.email || 'sanket@example.com');
+    const [email] = useState(user?.email || 'sanket@example.com');
     const [phone, setPhone] = useState(user?.phone || '+91 98765 43210');
     const [location, setLocation] = useState(user?.location || 'Pune, India');
     const [licenseNumber, setLicenseNumber] = useState(user?.licenseNumber || 'MH12 2024 0098765');
@@ -82,13 +82,6 @@ const UserProfile = () => {
         }
     };
 
-    const toggleRole = () => {
-        const newRole = user.role === 'owner' ? 'customer' : 'owner';
-        updateUserProfile({ role: newRole });
-        setIsOwner(newRole === 'owner');
-        toast.success(`Switched role to ${newRole === 'owner' ? 'Fleet Owner' : 'Customer'}`);
-    };
-
     return (
         <div className="min-h-screen pt-28 pb-20 bg-surface">
             <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -137,12 +130,14 @@ const UserProfile = () => {
 
                         {/* Top Actions */}
                         <div className="flex flex-wrap items-center gap-3">
-                            <button
-                                onClick={toggleRole}
-                                className="px-4 py-2 bg-surface hover:bg-slate-100 text-navy-950 text-xs font-semibold rounded-lg border border-border transition-colors cursor-pointer"
-                            >
-                                Switch to {user.role === 'owner' ? 'Customer View' : 'Fleet Owner Mode'}
-                            </button>
+                            {user.role === 'owner' && (
+                                <button
+                                    onClick={() => navigate('/owner')}
+                                    className="px-4 py-2 bg-surface hover:bg-slate-100 text-navy-950 text-xs font-semibold rounded-lg border border-border transition-colors cursor-pointer"
+                                >
+                                    Manage Fleet
+                                </button>
+                            )}
                             <button
                                 onClick={logout}
                                 className="px-4 py-2 bg-red-50 hover:bg-red-100 text-red-600 text-xs font-semibold rounded-lg border border-red-200 transition-colors cursor-pointer"

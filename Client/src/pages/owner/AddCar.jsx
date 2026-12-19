@@ -1,5 +1,5 @@
 import React, { useState, useRef } from 'react'
-import { useAppContext } from '../../context/AppContext'
+import { useAppContext } from '../../context/appContext.js'
 import { toast } from 'react-hot-toast'
 import { cityList } from '../../assets/assets'
 import { useNavigate } from 'react-router-dom'
@@ -14,7 +14,7 @@ const FEATURES = [
 ]
 
 const AddCar = () => {
-  const { axios, currency } = useAppContext()
+  const { axios } = useAppContext()
   const navigate = useNavigate()
   const imageInputRef = useRef(null)
 
@@ -91,9 +91,7 @@ const AddCar = () => {
         toast.error(data.message)
       }
     } catch (error) {
-      // Mock success for frontend-only demo
-      toast.success(`${car.brand} ${car.model} added to fleet! (Demo mode — backend sync pending)`)
-      setTimeout(() => navigate('/owner/manage-cars'), 1200)
+      toast.error(error.response?.data?.message || error.message || 'Unable to add this car')
     } finally {
       setIsLoading(false)
     }

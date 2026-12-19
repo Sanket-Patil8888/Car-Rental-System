@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react'
 import { assets } from '../../assets/assets'
 import { Link, useNavigate } from 'react-router-dom';
-import { useAppContext } from '../../context/AppContext';
+import { useAppContext } from '../../context/appContext.js';
 
 const NavbarOwner = () => {
 

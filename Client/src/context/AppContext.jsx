@@ -1,12 +1,10 @@
-import { createContext, useContext, useState, useEffect } from "react"; 
+import { useState, useEffect, useCallback } from "react";
 import axios from "axios";
 import { toast } from "react-hot-toast";
 import { useNavigate } from "react-router-dom";
-import { dummyUserData, openRideBookingsData } from "../assets/assets";
+import { AppContext } from "./appContext.js";
 
 axios.defaults.baseURL = import.meta.env.VITE_BASE_URL || "http://localhost:5000";
-
-export const AppContext = createContext();
 
 export const AppProvider = ({ children }) => {
     const navigate = useNavigate();
@@ -27,13 +25,16 @@ export const AppProvider = ({ children }) => {
     const [cars, setCars] = useState([]);
     const [compareCars, setCompareCars] = useState([]);
 
-    // User Bookings State (loaded from localStorage or openRideBookingsData default)
     const [userBookings, setUserBookings] = useState(() => {
         const saved = localStorage.getItem('openride_user_bookings');
         if (saved) {
-            try { return JSON.parse(saved); } catch (e) { /* ignore */ }
+            try {
+                return JSON.parse(saved);
+            } catch (error) {
+                console.error('Unable to parse saved bookings:', error);
+            }
         }
-        return openRideBookingsData;
+        return [];
     });
 
     const addNewBooking = (newBookingData) => {
@@ -57,7 +58,13 @@ export const AppProvider = ({ children }) => {
     // Favorites / Saved Cars State
     const [favorites, setFavorites] = useState(() => {
         const saved = localStorage.getItem('openride_user_favorites');
-        return saved ? JSON.parse(saved) : ['car_001', 'car_003'];
+        if (!saved) return [];
+        try {
+            return JSON.parse(saved);
+        } catch (error) {
+            console.error('Unable to parse saved favorites:', error);
+            return [];
+        }
     });
 
     const toggleFavorite = (carId) => {
@@ -114,63 +121,7 @@ export const AppProvider = ({ children }) => {
         setShowLogin(true);
     };
 
-    // Mock Login Function (works standalone and syncs with backend if available)
     const loginUser = async (email, password) => {
-        // ─── Mock Accounts (always checked first in demo mode) ────────────────
-        const MOCK_ACCOUNTS = [
-            {
-                match: ['sanket', 'sanket@openride.in'],
-                password: 'sanket123',
-                user: {
-                    _id: 'usr_owner_001',
-                    name: 'Sanket Patil',
-                    email: 'sanket@openride.in',
-                    phone: '+91 98765 43210',
-                    role: 'owner',
-                    image: dummyUserData.image,
-                    location: 'Pune, India',
-                    createdAt: '2025-01-01T00:00:00Z',
-                },
-            },
-            {
-                match: ['prateek', 'prateek@openride.in'],
-                password: 'Prateek@213',
-                user: {
-                    _id: 'usr_cust_002',
-                    name: 'Prateek Khese',
-                    email: 'prateek@openride.in',
-                    phone: '+91 91234 56789',
-                    role: 'customer',
-                    image: dummyUserData.image,
-                    location: 'Mumbai, India',
-                    createdAt: '2025-06-15T00:00:00Z',
-                },
-            },
-        ];
-
-        const normalizedEmail = email.toLowerCase().trim();
-        const account = MOCK_ACCOUNTS.find((a) =>
-            a.match.includes(normalizedEmail)
-        );
-
-        // If it's a known demo account — validate password locally, skip backend
-        if (account) {
-            if (password !== account.password) {
-                toast.error('Incorrect password. Please try again.');
-                return false;
-            }
-            const mockToken = 'mock_jwt_' + account.user._id + '_' + Date.now();
-            setToken(mockToken);
-            localStorage.setItem('token', mockToken);
-            setUser(account.user);
-            localStorage.setItem('openride_user', JSON.stringify(account.user));
-            setIsOwner(account.user.role === 'owner');
-            setShowLogin(false);
-            toast.success(`Welcome back, ${account.user.name}! ${account.user.role === 'owner' ? '👑' : '👋'}`);
-            return true;
-        }
-
-        // For all other emails — try the real backend
         try {
             const { data } = await axios.post('/api/user/login', { email, password });
             if (data.success) {
@@ -187,31 +138,12 @@ export const AppProvider = ({ children }) => {
                 return false;
             }
         } catch (error) {
-            // Backend unreachable — generic guest session
-            const mockUser = {
-                _id: 'usr_mock_' + Date.now(),
-                name: email.split('@')[0].replace('.', ' ').replace(/\b\w/g, c => c.toUpperCase()),
-                email: email,
-                phone: '+91 98765 00000',
-                role: 'customer',
-                image: dummyUserData.image,
-                location: 'India',
-                createdAt: new Date().toISOString(),
-            };
-            const mockToken = 'mock_jwt_token_' + Date.now();
-            setToken(mockToken);
-            localStorage.setItem('token', mockToken);
-            setUser(mockUser);
-            localStorage.setItem('openride_user', JSON.stringify(mockUser));
-            setIsOwner(false);
-            setShowLogin(false);
-            toast.success(`Welcome, ${mockUser.name}!`);
-            return true;
+            toast.error(error.response?.data?.message || error.message || 'Login failed');
+            return false;
         }
     };
 
-    // Mock Register Function
-    const registerUser = async (name, email, password, role = 'customer', phone = '') => {
+    const registerUser = async (name, email, password, role = 'user', phone = '') => {
         try {
             const { data } = await axios.post('/api/user/register', { name, email, password, role, phone });
             if (data.success) {
@@ -228,26 +160,8 @@ export const AppProvider = ({ children }) => {
                 return false;
             }
         } catch (error) {
-            // Mock Fallback
-            const mockUser = {
-                _id: "usr_mock_" + Date.now(),
-                name: name || "New User",
-                email: email,
-                phone: phone || "+91 98765 43210",
-                role: role,
-                image: null,
-                location: "Pune, India",
-                createdAt: new Date().toISOString()
-            };
-            const mockToken = "mock_jwt_token_" + Date.now();
-            setToken(mockToken);
-            localStorage.setItem('token', mockToken);
-            setUser(mockUser);
-            localStorage.setItem('openride_user', JSON.stringify(mockUser));
-            setIsOwner(role === 'owner');
-            setShowLogin(false);
-            toast.success(`Welcome to OpenRide, ${mockUser.name}!`);
-            return true;
+            toast.error(error.response?.data?.message || error.message || 'Registration failed');
+            return false;
         }
     };
 
@@ -284,7 +198,7 @@ export const AppProvider = ({ children }) => {
     };
 
     // Function to check user session on API
-    const fetchUser = async () => {
+    const fetchUser = useCallback(async () => {
         try {
             const { data } = await axios.get('/api/user/data');
             if (data.success) {
@@ -293,31 +207,31 @@ export const AppProvider = ({ children }) => {
                 setIsOwner(data.user.role === 'owner');
             }
         } catch (error) {
-            // Keep local user if available
+            console.error('Unable to load current user:', error);
         }
-    };
+    }, []);
 
-    const fetchCars = async () => {
+    const fetchCars = useCallback(async () => {
         try {
             const { data } = await axios.get('/api/user/cars');
             if (data.success && data.cars && data.cars.length > 0) {
                 setCars(data.cars);
             }
         } catch (error) {
-            // cars array will use mock fallback if needed
+            console.error('Unable to load cars:', error);
         }
-    };
+    }, []);
 
-    const fetchUserBookings = async () => {
+    const fetchUserBookings = useCallback(async () => {
         try {
             const { data } = await axios.get('/api/bookings/user');
             if (data.success && data.bookings) {
                 setUserBookings(data.bookings);
             }
         } catch (error) {
-            // Keep local state fallback
+            console.error('Unable to load bookings:', error);
         }
-    };
+    }, []);
 
     const logout = () => {
         localStorage.removeItem('token');
@@ -331,13 +245,16 @@ export const AppProvider = ({ children }) => {
     };
 
     useEffect(() => {
-        if (token) {
-            axios.defaults.headers.common['Authorization'] = `${token}`;
-            fetchUser();
-            fetchUserBookings();
-        }
-        fetchCars();
-    }, [token]);
+        axios.defaults.headers.common['Authorization'] = token || '';
+        const timer = setTimeout(() => {
+            if (token) {
+                void fetchUser();
+                void fetchUserBookings();
+            }
+            void fetchCars();
+        }, 0);
+        return () => clearTimeout(timer);
+    }, [token, fetchCars, fetchUser, fetchUserBookings]);
 
 
     const value = {
@@ -389,8 +306,4 @@ export const AppProvider = ({ children }) => {
             {children}
         </AppContext.Provider>
     );
-};
-
-export const useAppContext = () => {
-    return useContext(AppContext);
 };

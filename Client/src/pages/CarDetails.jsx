@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react'
 import { useParams, useNavigate, Link } from 'react-router-dom'
 import { featuredCars, assets, cityList } from '../assets/assets'
-import { useAppContext } from '../context/AppContext'
+import { useAppContext } from '../context/appContext.js'
 import CarCard from '../components/CarCard'
 import CheckoutModal from '../components/CheckoutModal'
 import { toast } from 'react-hot-toast'
@@ -9,7 +9,7 @@ import { toast } from 'react-hot-toast'
 const CarDetails = () => {
   const { id } = useParams()
   const navigate = useNavigate()
-  const { cars: contextCars, currency, setShowLogin, user } = useAppContext()
+  const { cars: contextCars, setShowLogin, user } = useAppContext()
 
   // Resolve target car
   const allCars = useMemo(() => {

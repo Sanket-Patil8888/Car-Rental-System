@@ -1,17 +1,22 @@
-import mongoose from 'mongoose';
 import bcrypt from 'bcryptjs';
 import User from './models/User.js';
 import Car from './models/Car.js';
 import Booking from './models/Booking.js';
-import connectDB from './configs/db.js';
 
 export const seedDatabase = async () => {
     try {
         console.log('🌱 Starting OpenRide Database Auto-Seeding...');
 
+        const ownerPassword = process.env.SEED_OWNER_PASSWORD;
+        const customerPassword = process.env.SEED_CUSTOMER_PASSWORD;
+        if (!ownerPassword || !customerPassword) {
+            console.log('ℹ️ Database seeding skipped: set SEED_OWNER_PASSWORD and SEED_CUSTOMER_PASSWORD to create demo accounts.');
+            return;
+        }
+
         // 1. Create or Find Users
-        const hashedOwnerPass = await bcrypt.hash('sanket123', 10);
-        const hashedCustomerPass = await bcrypt.hash('Prateek@213', 10);
+        const hashedOwnerPass = await bcrypt.hash(ownerPassword, 10);
+        const hashedCustomerPass = await bcrypt.hash(customerPassword, 10);
 
         let owner = await User.findOne({ email: 'sanket@openride.in' });
         if (!owner) {

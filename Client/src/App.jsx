@@ -20,7 +20,7 @@ import Settings from './pages/owner/Settings.jsx'
 import NotFound from './pages/NotFound.jsx'
 import ScrollToTop from './components/ScrollToTop.jsx'
 import { Toaster } from 'react-hot-toast'
-import { useAppContext } from './context/AppContext.jsx'
+import { useAppContext } from './context/appContext.js'
 
 // Route wrappers to trigger Auth Modal on direct URL navigation
 const LoginRoute = () => {

@@ -1,9 +1,20 @@
 import React, { useState } from 'react'
 import { toast } from 'react-hot-toast'
 
-const Settings = () => {
-  const [saved, setSaved] = useState(false)
+const Toggle = ({ checked, onChange, label }) => (
+  <div className="flex items-center justify-between py-2.5 border-b border-border-light last:border-0">
+    <span className="text-xs font-semibold text-navy-950">{label}</span>
+    <button
+      type="button"
+      onClick={onChange}
+      className={`relative w-10 h-5.5 rounded-full transition-colors cursor-pointer ${checked ? 'bg-accent' : 'bg-slate-200'}`}
+    >
+      <span className={`absolute top-0.5 w-4.5 h-4.5 bg-white rounded-full shadow transition-transform duration-200 ${checked ? 'translate-x-5' : 'translate-x-0.5'}`} />
+    </button>
+  </div>
+)
 
+const Settings = () => {
   const [platform, setPlatform] = useState({
     name: 'OpenRide',
     tagline: 'Drive the Future',
@@ -40,26 +51,11 @@ const Settings = () => {
   })
 
   const handleSave = (section) => {
-    setSaved(true)
     toast.success(`${section} settings saved successfully!`)
-    setTimeout(() => setSaved(false), 2000)
   }
 
   const toggleNotif = (key) => setNotifications((p) => ({ ...p, [key]: !p[key] }))
   const toggleSecurity = (key) => setSecurity((p) => ({ ...p, [key]: !p[key] }))
-
-  const Toggle = ({ checked, onChange, label }) => (
-    <div className="flex items-center justify-between py-2.5 border-b border-border-light last:border-0">
-      <span className="text-xs font-semibold text-navy-950">{label}</span>
-      <button
-        type="button"
-        onClick={onChange}
-        className={`relative w-10 h-5.5 rounded-full transition-colors cursor-pointer ${checked ? 'bg-accent' : 'bg-slate-200'}`}
-      >
-        <span className={`absolute top-0.5 w-4.5 h-4.5 bg-white rounded-full shadow transition-transform duration-200 ${checked ? 'translate-x-5' : 'translate-x-0.5'}`} />
-      </button>
-    </div>
-  )
 
   return (
     <div className="space-y-6 max-w-3xl">

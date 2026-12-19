@@ -2,7 +2,7 @@ import React from 'react'
 import AdminSidebar from '../../components/owner/AdminSidebar'
 import AdminNavbar from '../../components/owner/AdminNavbar'
 import { Outlet, useNavigate } from 'react-router-dom'
-import { useAppContext } from '../../context/AppContext'
+import { useAppContext } from '../../context/appContext.js'
 import { useEffect } from 'react'
 
 const Layout = () => {
@@ -14,7 +14,7 @@ const Layout = () => {
     if (!isOwner && !(user?.role === 'owner')) {
       navigate('/')
     }
-  }, [isOwner, user])
+  }, [isOwner, navigate, user])
 
   return (
     <div className="flex min-h-screen bg-surface">

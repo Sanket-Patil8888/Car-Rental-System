@@ -1,7 +1,6 @@
 import React from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
-import { useAppContext } from '../../context/AppContext'
-import { toast } from 'react-hot-toast'
+import { useAppContext } from '../../context/appContext.js'
 
 const adminLinks = [
   {
