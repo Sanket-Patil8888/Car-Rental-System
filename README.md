@@ -35,6 +35,14 @@ Express API ─────── ImageKit (optional image uploads)
           ▼
        MongoDB
 ```
+## Screenshot 
+
+<img width="1897" height="860" alt="Screenshot 2026-12-19 163232" src="https://github.com/user-attachments/assets/4e63b576-8007-4cde-a5f4-e3d2688c8928" />
+<img width="1910" height="876" alt="Screenshot 2026-12-19 163156" src="https://github.com/user-attachments/assets/ba51df27-db14-4083-b300-206aee159775" />
+<img width="1885" height="843" alt="Screenshot 2026-12-19 163119" src="https://github.com/user-attachments/assets/f13dfa23-f28f-4418-b40f-a51e09aedb50" />
+
+
+
 
 The client uses React pages and a shared context for application state. The Express API organizes endpoints into routes, authentication middleware, controllers, and Mongoose models. The server validates booking dates and calculates prices using database car data rather than client-submitted totals.
 
